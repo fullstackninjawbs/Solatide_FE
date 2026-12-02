@@ -1203,6 +1203,20 @@ The order becomes Paid / Processing and the customer is emailed their order conf
               </div>
             )}
 
+            {/* Soft hint (never blocks a label): Google put the address on one unit of a building with
+                several units, but no unit / apartment number was entered */}
+            {!order.addressValidation?.needsReview && order.addressValidation?.possibleMissingUnit && (
+              <div className="bg-white rounded-[24px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-sky-200 p-5 relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-1 h-full bg-sky-400"></div>
+                <h3 className="text-[14px] font-bold text-sky-800 mb-1.5">Possible missing unit number</h3>
+                <p className="text-[13px] text-slate-600 leading-relaxed mb-3">
+                  This address looks like a building with several units or apartments, but no unit number was entered. If unsure, check with the customer before shipping.
+                </p>
+                <button onClick={() => openAddressModal('shipping')} className="bg-white hover:bg-slate-50 text-slate-600 font-semibold border border-slate-200 transition-colors rounded-xl text-[13px] px-4 py-2">
+                  Edit Address
+                </button>
+              </div>
+            )}
 
             {/* Notes */}
             <div className="bg-white rounded-[24px] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 p-6 relative group">

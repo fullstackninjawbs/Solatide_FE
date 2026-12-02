@@ -310,7 +310,8 @@ const BankCheckout = ({ config }) => {
             </label>
             <label className="block"><span className="sr-only">Company</span><input autoComplete="organization" placeholder="Company (optional)" {...fp('company')} /></label>
             <label className="block"><span className="sr-only">Address line 1</span><input autoComplete="address-line1" placeholder="Address line 1 *" {...fp('street1')} /><Err text={errors.street1} /></label>
-            <label className="block"><span className="sr-only">Address line 2</span><input autoComplete="address-line2" placeholder="Address line 2 (optional)" {...fp('street2')} /></label>
+            {/* Missing unit numbers cause failed deliveries, and Google often cannot tell a block of units from a house */}
+            <label className="block"><span className="sr-only">Apartment, unit, suite, etc.</span><input autoComplete="address-line2" placeholder="Apartment, unit, suite, etc. (optional)" {...fp('street2')} /><span className="mt-1 block text-[12.5px] text-slate-500">Live in an apartment or unit? Please include your unit number.</span></label>
             <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr_1fr] gap-3">
               <label className="block"><span className="sr-only">{country === 'AU' ? 'Suburb' : 'City'}</span><input autoComplete="address-level2" placeholder={country === 'AU' ? 'Suburb *' : 'City *'} {...fp('city')} /><Err text={errors.city} /></label>
               {country === 'AU' ? (
