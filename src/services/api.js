@@ -271,6 +271,24 @@ export const apiService = {
   },
 
   // Dashboard Analytics (Legacy)
+  // Store performance dashboard (M4): range = today | yesterday | 7d | 30d | custom (+ from/to YYYY-MM-DD)
+  getStoreDashboard: async ({ range = 'today', from, to } = {}) => {
+    const qs = new URLSearchParams({ range, ...(range === 'custom' ? { from, to } : {}) });
+    return customFetch(`${API_URL}/api/admin/analytics/dashboard?${qs}`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+  },
+
+  // Analytics page sales reports (M6): same ranges and revenue rules as the dashboard
+  getSalesReports: async ({ range = '30d', from, to } = {}) => {
+    const qs = new URLSearchParams({ range, ...(range === 'custom' ? { from, to } : {}) });
+    return customFetch(`${API_URL}/api/admin/analytics/reports?${qs}`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+  },
+
   getDashboardAnalytics: async (timeFilter = 'Today') => {
     return customFetch(`${API_URL}/api/admin/dashboard?timeFilter=${encodeURIComponent(timeFilter)}`, {
       headers: { ...getAuthHeaders() }

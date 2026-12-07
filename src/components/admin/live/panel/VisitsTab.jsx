@@ -7,6 +7,20 @@ import { PathChip } from '../VisitorCard';
 import { SectionCard, Pill } from './panelUi';
 import { OUTCOME, shortDateTime, durationText, money } from './panelFormat';
 
+// A visit can hold many orders (e.g. staff testing): show a few as wrapping chips so the row's
+// left side (date, source, device) always keeps its width
+const MAX_REFS = 3;
+function RefList({ refs, tone }) {
+  const shown = refs.slice(0, MAX_REFS);
+  const more = refs.length - shown.length;
+  return (
+    <span className="flex flex-wrap justify-end gap-1" title={refs.join(', ')}>
+      {shown.map((r) => <span key={r} className={`px-1.5 py-0.5 rounded-md text-[11.5px] font-semibold whitespace-nowrap ${tone}`}>{r}</span>)}
+      {more > 0 && <span className="px-1.5 py-0.5 rounded-md text-[11.5px] font-semibold text-slate-500 bg-slate-100 whitespace-nowrap">+{more} more</span>}
+    </span>
+  );
+}
+
 function VisitRow({ visit, onOpen }) {
   const outcome = OUTCOME[visit.outcome] || OUTCOME.browsed;
   const Icon = outcome.icon;
@@ -15,7 +29,7 @@ function VisitRow({ visit, onOpen }) {
       <button type="button" onClick={() => onOpen(visit.sessionId)}
         className="group w-full text-left px-4 py-3.5 hover:bg-slate-50/80 focus:outline-none focus-visible:bg-slate-50 transition-colors">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-[13px] font-bold text-slate-800 flex flex-wrap items-center gap-x-2 gap-y-1">
               {shortDateTime(visit.startedAt)}
               <span className="font-medium text-slate-400">· {durationText(visit.durationSeconds)}</span>
@@ -29,11 +43,11 @@ function VisitRow({ visit, onOpen }) {
             </div>
             {visit.landingPage && <div className="mt-1.5"><PathChip path={visit.landingPage} /></div>}
           </div>
-          <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <div className="flex flex-col items-end gap-1.5 shrink-0 max-w-[45%]">
             <Pill meta={outcome}><Icon className="w-3 h-3" />{outcome.label}</Pill>
             {visit.orders.length > 0
-              ? <span className="text-[12px] font-semibold text-indigo-700">{visit.orders.map((o) => (o.orderNumber ? `#${o.orderNumber}` : 'Order')).join(', ')}</span>
-              : visit.requestNumbers?.length ? <span className="text-[12px] font-semibold text-indigo-700">{visit.requestNumbers.join(', ')}</span>
+              ? <RefList tone="text-indigo-700 bg-indigo-50" refs={visit.orders.map((o, i) => (o.orderNumber ? `#${o.orderNumber}` : `Order ${i + 1}`))} />
+              : visit.requestNumbers?.length ? <RefList tone="text-indigo-700 bg-indigo-50" refs={visit.requestNumbers} />
               : visit.cart ? <span className="text-[12px] font-semibold text-slate-600">Cart {money(visit.cart.value)}</span> : null}
             <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-brand-blue transition-colors" />
           </div>

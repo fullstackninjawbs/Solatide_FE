@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { lazyWithRetry } from './lazyWithRetry';
 
 // Admin panel routes. Mounted under "/admin/*" by AppRoutes and loaded as a separate chunk
@@ -65,7 +65,9 @@ const AdminRoutes = () => (
             <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="orders/drafts" element={<Placeholder>Draft Orders (Phase 4)</Placeholder>} />
             <Route path="orders/shipping-labels" element={<ShippingLabels />} />
-            <Route path="orders/abandoned" element={<Placeholder>Abandoned Checkouts (Phase 4)</Placeholder>} />
+            {/* The separate abandoned checkouts page was dropped (client decision); its card is on the
+                dashboard. Old links go there instead of the order page ("abandoned" is not an order). */}
+            <Route path="orders/abandoned" element={<Navigate to="/admin" replace />} />
             <Route path="customers" element={<CustomerList />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
             <Route path="discounts" element={<DiscountList />} />

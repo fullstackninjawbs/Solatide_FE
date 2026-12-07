@@ -58,7 +58,6 @@ const AdminLayout = () => {
       subItems: [
         // { name: 'Drafts', path: '/admin/orders/drafts', roles: ['super_admin', 'operations', 'support', 'admin'] },
         { name: 'Shipping labels', path: '/admin/orders/shipping-labels', roles: ['super_admin', 'operations', 'admin'] },
-        // { name: 'Abandoned checkouts', path: '/admin/orders/abandoned', roles: ['super_admin', 'operations', 'admin'] }
       ]
     },
     {

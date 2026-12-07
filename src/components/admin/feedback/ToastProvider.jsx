@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle, XCircle, AlertTriangle, Info, X, Loader2 } from 'lucide-react';
 
 const ToastContext = createContext(null);
@@ -47,14 +48,19 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div
-        aria-live="polite"
-        className="fixed top-4 right-4 z-50 flex flex-col gap-3 w-full max-w-sm pointer-events-none sm:top-6 sm:right-6"
-      >
-        {toasts.map((t) => (
-          <ToastItem key={t.id} toast={t} onDismiss={() => removeToast(t.id)} />
-        ))}
-      </div>
+      {/* Rendered on <body> above every overlay: pop-ups (z-[1000]) and the visitor panel
+          (z-[9999]) used to cover the messages, so errors raised inside a pop-up were hidden. */}
+      {createPortal(
+        <div
+          aria-live="polite"
+          className="fixed top-4 right-4 z-[100000] flex flex-col gap-3 w-full max-w-sm pointer-events-none sm:top-6 sm:right-6"
+        >
+          {toasts.map((t) => (
+            <ToastItem key={t.id} toast={t} onDismiss={() => removeToast(t.id)} />
+          ))}
+        </div>,
+        document.body
+      )}
     </ToastContext.Provider>
   );
 };

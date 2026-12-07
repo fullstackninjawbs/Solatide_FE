@@ -17,7 +17,8 @@ import {
   Users,
   ChevronDown,
   Check,
-  Info
+  Info,
+  AlertCircle
 } from 'lucide-react';
 
 // Mirrors Server/src/config/roles.ts + adminUserController — update both together.
@@ -118,6 +119,54 @@ const RoleInfo = () => {
   );
 };
 
+// Same limits as the server (Server/src/controllers/auth.controller.ts): checked here first so
+// the problem is shown under the field instead of only in a message after saving.
+const MIN_PASSWORD_LENGTH = 10;
+const MAX_PASSWORD_LENGTH = 128;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const validateAdminForm = (data, isEdit) => {
+  const errors = {};
+  if (!data.name.trim()) errors.name = 'Please enter a full name.';
+  const email = data.email.trim();
+  if (!email) errors.email = 'Please enter an email address.';
+  else if (!EMAIL_RE.test(email)) errors.email = 'Please enter a valid email address, e.g. name@example.com.';
+  if (!data.password) {
+    if (!isEdit) errors.password = 'Please enter a password.';
+  } else if (data.password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters long (currently ${data.password.length}).`;
+  } else if (data.password.length > MAX_PASSWORD_LENGTH) {
+    errors.password = `Password must be at most ${MAX_PASSWORD_LENGTH} characters long.`;
+  }
+  if (!data.role) errors.role = 'Please choose a role.';
+  return errors;
+};
+
+// Puts a message from the server under the field it is about; anything else is shown at the
+// bottom of the form.
+const fieldForServerMessage = (message = '') => {
+  const m = message.toLowerCase();
+  if (m.includes('password')) return 'password';
+  if (m.includes('email')) return 'email';
+  if (m.includes('role') || m.includes('super_admin')) return 'role';
+  if (m.includes('name')) return 'name';
+  return 'form';
+};
+
+const FieldError = ({ id, children }) => (
+  children ? (
+    <p id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-[12.5px] leading-snug text-red-600">
+      <AlertCircle size={14} className="mt-[1px] shrink-0" />
+      <span>{children}</span>
+    </p>
+  ) : null
+);
+
+const inputClass = (hasError) =>
+  `w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm focus:outline-none focus:ring-2 transition-all ${hasError
+    ? 'border-red-300 focus:ring-red-100 focus:border-red-400'
+    : 'border-slate-200 focus:ring-brand-cyan/20 focus:border-brand-cyan'}`;
+
 const AdminUsers = () => {
   const adminUser = JSON.parse(localStorage.getItem('adminUser') || '{}');
   const [users, setUsers] = useState([]);
@@ -138,6 +187,13 @@ const AdminUsers = () => {
     password: '',
     role: 'admin'
   });
+  const [errors, setErrors] = useState({});
+
+  // Typing in a field clears its message (and the general one) so old errors don't linger.
+  const updateField = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => (prev[field] || prev.form ? { ...prev, [field]: undefined, form: undefined } : prev));
+  };
 
   const fetchUsers = async () => {
     try {
@@ -181,46 +237,49 @@ const AdminUsers = () => {
         role: 'admin'
       });
     }
+    setErrors({});
     setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
+    setErrors({});
     setIsRoleDropdownOpen(false);
     setEditingUser(null);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.role) {
-      return toast.error("Please fill in all required fields.");
-    }
-    if (!editingUser && !formData.password) {
-      return toast.error("Password is required for new users.");
+    const found = validateAdminForm(formData, Boolean(editingUser));
+    setErrors(found);
+    if (Object.keys(found).length) {
+      setIsRoleDropdownOpen(false);
+      return;
     }
 
     setSubmitting(true);
     try {
       let res;
+      const payload = { ...formData, name: formData.name.trim(), email: formData.email.trim() };
       if (editingUser) {
-        const payload = { ...formData };
         if (!payload.password) delete payload.password;
         res = await apiService.updateAdminUser(editingUser._id, payload);
       } else {
-        res = await apiService.createAdminUser(formData);
+        res = await apiService.createAdminUser(payload);
       }
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         toast.success(editingUser ? 'Admin updated successfully' : 'Admin created successfully');
         handleCloseModal();
         fetchUsers();
       } else {
-        toast.error(data.message || 'Operation failed');
+        const message = data.message || 'Could not save this admin user. Please try again.';
+        setErrors({ [fieldForServerMessage(message)]: message });
       }
     } catch (error) {
       console.error(error);
-      toast.error(getUserFriendlyErrorMessage(error, 'saveAdminUser'));
+      setErrors({ form: getUserFriendlyErrorMessage(error, 'saveAdminUser') });
     } finally {
       setSubmitting(false);
     }
@@ -417,45 +476,58 @@ const AdminUsers = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            {/* noValidate: our own checks show each problem under its field (the browser's
+                bubbles only show one at a time and used the old 6-character password rule). */}
+            <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
               <div>
-                <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Full Name</label>
+                <label htmlFor="admin-name" className="block text-[13px] font-semibold text-slate-700 mb-1.5">Full Name</label>
                 <input
+                  id="admin-name"
                   type="text"
-                  required
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 focus:border-brand-cyan transition-all"
+                  onChange={(e) => updateField('name', e.target.value)}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? 'admin-name-error' : undefined}
+                  className={inputClass(errors.name)}
                   placeholder="John Doe"
                 />
+                <FieldError id="admin-name-error">{errors.name}</FieldError>
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email Address</label>
+                <label htmlFor="admin-email" className="block text-[13px] font-semibold text-slate-700 mb-1.5">Email Address</label>
                 <input
+                  id="admin-email"
                   type="email"
-                  required
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 focus:border-brand-cyan transition-all"
+                  onChange={(e) => updateField('email', e.target.value)}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? 'admin-email-error' : undefined}
+                  className={inputClass(errors.email)}
                   placeholder="john@solatide.com"
                 />
+                <FieldError id="admin-email-error">{errors.email}</FieldError>
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">
+                <label htmlFor="admin-password" className="block text-[13px] font-semibold text-slate-700 mb-1.5">
                   Password
                   {editingUser && <span className="text-slate-400 font-normal ml-2">(Leave blank to keep current)</span>}
                 </label>
                 <input
+                  id="admin-password"
                   type="password"
-                  required={!editingUser}
+                  autoComplete="new-password"
                   value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 focus:border-brand-cyan transition-all"
+                  onChange={(e) => updateField('password', e.target.value)}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? 'admin-password-error' : 'admin-password-hint'}
+                  className={inputClass(errors.password)}
                   placeholder="••••••••"
-                  minLength={6}
                 />
+                {errors.password
+                  ? <FieldError id="admin-password-error">{errors.password}</FieldError>
+                  : <p id="admin-password-hint" className="mt-1.5 text-[12px] text-slate-400">At least {MIN_PASSWORD_LENGTH} characters.</p>}
               </div>
 
               <div className="relative">
@@ -464,7 +536,7 @@ const AdminUsers = () => {
                   className="relative cursor-pointer"
                   onClick={() => setIsRoleDropdownOpen(!isRoleDropdownOpen)}
                 >
-                  <div className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm flex items-center justify-between transition-all ${isRoleDropdownOpen ? 'border-brand-cyan ring-2 ring-brand-cyan/20' : 'border-slate-200'}`}>
+                  <div className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl text-sm flex items-center justify-between transition-all ${isRoleDropdownOpen ? 'border-brand-cyan ring-2 ring-brand-cyan/20' : errors.role ? 'border-red-300' : 'border-slate-200'}`}>
                     <span className="font-medium text-slate-700">
                       {formData.role === 'super_admin' ? 'Super Admin (Full Access)' : 'Admin'}
                     </span>
@@ -478,7 +550,7 @@ const AdminUsers = () => {
                       type="button"
                       className="w-full px-4 py-2.5 flex items-center justify-between text-sm text-left hover:bg-slate-50 transition-colors"
                       onClick={() => {
-                        setFormData({ ...formData, role: 'super_admin' });
+                        updateField('role', 'super_admin');
                         setIsRoleDropdownOpen(false);
                       }}
                     >
@@ -489,7 +561,7 @@ const AdminUsers = () => {
                       type="button"
                       className="w-full px-4 py-2.5 flex items-center justify-between text-sm text-left hover:bg-slate-50 transition-colors"
                       onClick={() => {
-                        setFormData({ ...formData, role: 'admin' });
+                        updateField('role', 'admin');
                         setIsRoleDropdownOpen(false);
                       }}
                     >
@@ -498,7 +570,15 @@ const AdminUsers = () => {
                     </button>
                   </div>
                 )}
+                <FieldError id="admin-role-error">{errors.role}</FieldError>
               </div>
+
+              {errors.form && (
+                <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700">
+                  <AlertCircle size={16} className="mt-[1px] shrink-0" />
+                  <span>{errors.form}</span>
+                </div>
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <AdminSecondaryButton

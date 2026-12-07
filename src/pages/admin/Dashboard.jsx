@@ -1,28 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  TrendingUp,
-  ShoppingBag,
-  DollarSign,
-  Users,
   PlusCircle,
   Truck,
   Package,
-  Loader2,
   BarChart3,
   ArrowRight
 } from 'lucide-react';
-import { useCurrency } from '../../context/CurrencyContext';
-import CustomDropdown from '../../components/CustomDropdown';
 import { apiService } from '../../services/api';
 import toast from 'react-hot-toast';
 import LiveCustomerActivity from '../../components/admin/live/LiveCustomerActivity';
+import StorePerformance from '../../components/admin/dashboard/StorePerformance';
+import { TableRowsSkeleton, CustomerListSkeleton } from '../../components/admin/dashboard/DashboardSkeleton';
 
 const Dashboard = () => {
-  const { formatAUD } = useCurrency();
-  const [timeFilter, setTimeFilter] = useState('Today');
-
-  const [stats, setStats] = useState([]);
   const [lowStockProducts, setLowStockProducts] = useState([]);
   const [recentOrders, setRecentOrders] = useState([]);
   const [recentCustomers, setRecentCustomers] = useState([]);
@@ -32,28 +23,10 @@ const Dashboard = () => {
     const fetchDashboard = async () => {
       setLoading(true);
       try {
-        const response = await apiService.getDashboardAnalytics(timeFilter);
+        // Stock warnings, recent orders and customers (the metric cards come from StorePerformance)
+        const response = await apiService.getDashboardAnalytics();
         const result = await response.json();
         if (result.success) {
-          // Map icons and colors to stats
-          const iconMap = {
-            'revenue': { icon: DollarSign, color: 'bg-emerald-50 text-emerald-600', isCurrency: true },
-            'orders': { icon: ShoppingBag, color: 'bg-brand-blue/10 text-brand-blue', isCurrency: false },
-            'aov': { icon: TrendingUp, color: 'bg-brand-cyan/10 text-brand-cyan', isCurrency: true },
-            'customers': { icon: Users, color: 'bg-indigo-50 text-indigo-650', isCurrency: false }
-          };
-
-          const formattedStats = result.data.stats.map(s => {
-            const mapData = iconMap[s.id] || iconMap['orders'];
-            return {
-              ...s,
-              value: mapData.isCurrency ? formatAUD(Number(s.value)) : s.value,
-              icon: mapData.icon,
-              color: mapData.color
-            };
-          });
-
-          setStats(formattedStats);
           setLowStockProducts(result.data.lowStockProducts || []);
           setRecentOrders(result.data.recentOrders || []);
           setRecentCustomers(result.data.recentCustomers || []);
@@ -68,69 +41,26 @@ const Dashboard = () => {
       }
     };
     fetchDashboard();
-  }, [timeFilter, formatAUD]);
+  }, []);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-full min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-blue" />
-      </div>
-    );
-  }
+  // No full-page spinner: the page opens at once and each section shows grey placeholders until its
+  // own data arrives (store performance and live activity load in parallel with this request).
 
   return (
     <div className="space-y-8 text-left font-sans">
-      {/* Welcome banner */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-brand-navy">Overview</h2>
-          <p className="text-slate-555 text-[14px] mt-1">Here is a summary of your shop activity for {timeFilter.toLowerCase()}.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <CustomDropdown
-            value={timeFilter}
-            onChange={setTimeFilter}
-            align="right"
-            options={[
-              { value: 'Today', label: 'Today' },
-              { value: 'This Week', label: 'This Week' },
-              { value: 'This Month', label: 'This Month' },
-              { value: 'Year to Date', label: 'Year to Date' }
-            ]}
-          />
+      {/* ─── Store performance (M4): date filter, metric cards, funnel, abandoned checkouts, locations ─── */}
+      <StorePerformance
+        actions={(
           <Link
             to="/admin/analytics"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0f2a5e] text-white hover:bg-[#15387a] text-xs font-bold shadow-xs hover:shadow-md transition-all cursor-pointer group"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f2a5e] text-white hover:bg-[#15387a] text-xs font-bold shadow-xs hover:shadow-md transition-all cursor-pointer group whitespace-nowrap"
           >
             <BarChart3 className="w-3.5 h-3.5 text-blue-200 group-hover:scale-110 transition-transform" />
             <span>View Full Analytics</span>
             <ArrowRight className="w-3.5 h-3.5 text-blue-200 group-hover:translate-x-0.5 transition-transform" />
           </Link>
-        </div>
-      </div>
-
-
-
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <div key={stat.name} className="bg-white border border-slate-200 rounded-[20px] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.015)] flex items-center justify-between">
-              <div className="space-y-2">
-                <p className="text-[13px] font-semibold text-slate-400 uppercase tracking-wider">{stat.name}</p>
-                <h3 className="text-2xl font-bold text-brand-navy">{stat.value}</h3>
-                <span className={`text-[12px] font-semibold ${stat.change.startsWith('+') ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {stat.change} <span className="text-slate-400 font-normal">vs last period</span>
-                </span>
-              </div>
-              <div className={`h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 ${stat.color}`}>
-                <Icon className="h-6 w-6" />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+        )}
+      />
 
       {/* ─── Live customer activity (real-time visitor cards + All activity feed) ─── */}
       <LiveCustomerActivity />
@@ -157,6 +87,7 @@ const Dashboard = () => {
                     <th className="pb-3 text-right pr-4">Status</th>
                   </tr>
                 </thead>
+                {loading ? <TableRowsSkeleton label="Loading stock warnings…" /> : (
                 <tbody className="divide-y divide-slate-100 text-[14px]">
                   {lowStockProducts.map((p, idx) => (
                     <tr key={idx} className="hover:bg-slate-50 transition-colors">
@@ -180,6 +111,7 @@ const Dashboard = () => {
                     </tr>
                   )}
                 </tbody>
+                )}
               </table>
             </div>
           </div>
@@ -202,6 +134,7 @@ const Dashboard = () => {
                     <th className="pb-3 text-right pr-4">Status</th>
                   </tr>
                 </thead>
+                {loading ? <TableRowsSkeleton label="Loading recent orders…" /> : (
                 <tbody className="divide-y divide-slate-100 text-[14px]">
                   {recentOrders.map((order, idx) => (
                     <tr key={idx} className="hover:bg-slate-50 transition-colors">
@@ -231,6 +164,7 @@ const Dashboard = () => {
                     </tr>
                   )}
                 </tbody>
+                )}
               </table>
             </div>
           </div>
@@ -278,6 +212,7 @@ const Dashboard = () => {
           {/* New Customers */}
           <div className="bg-white border border-slate-200 rounded-[24px] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.015)] text-left">
             <h3 className="text-lg font-bold text-brand-navy mb-6">New Customers</h3>
+            {loading ? <CustomerListSkeleton /> : (
             <div className="space-y-4">
               {recentCustomers.map((customer, idx) => (
                 <div key={idx} className="flex items-center gap-4">
@@ -302,6 +237,7 @@ const Dashboard = () => {
                 <p className="text-center text-sm text-slate-500 py-4">No recent customers found.</p>
               )}
             </div>
+            )}
           </div>
         </div>
       </div>

@@ -3,12 +3,13 @@
 // refresh). Closing the visitor panel or collapsing the feed keeps the page where it was.
 // Styling: the standard admin dashboard panel (white, slate border, 24px corners).
 import { useCallback, useMemo, useState } from 'react';
-import { Activity, ChevronDown, ChevronUp, Loader2, Users } from 'lucide-react';
+import { Activity, ChevronDown, ChevronUp, Users } from 'lucide-react';
 import useLiveActivity from './useLiveActivity';
 import useActivityFeed from './useActivityFeed';
 import VisitorCard from './VisitorCard';
 import ActivityFeed from './ActivityFeed';
 import VisitorPanel from './VisitorPanel';
+import { VisitorCardsSkeleton } from '../dashboard/DashboardSkeleton';
 
 export default function LiveCustomerActivity() {
   const live = useLiveActivity({ cardLimit: 6 });
@@ -72,7 +73,7 @@ export default function LiveCustomerActivity() {
       </div>
 
       {!live.loaded ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-brand-blue" /></div>
+        <VisitorCardsSkeleton />
       ) : live.cards.length ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-6 gap-4">
           {live.cards.map((c) => (

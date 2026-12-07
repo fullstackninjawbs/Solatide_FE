@@ -46,6 +46,109 @@ commit is still shown.
 
 ## [Unreleased]
 
+---
+
+## [1.8.0] — 2026-12-07
+
+Analytics Milestone 4: dashboard, Melbourne date filter, conversion funnel, abandoned checkouts and
+the redesigned Analytics page; plus the visitor location fix (iCloud Private Relay) and admin user form fixes.
+
+### Added
+- **Dashboard (M4): store performance** at the top of the admin home page, replacing the old cards
+  (which used the server's clock and "This Week / This Month / Year to Date"):
+  - Date filter: Today, Yesterday, 7 days, 30 days, Custom, all in **Melbourne time** (daylight
+    saving aware). A range that ends now is compared with the previous period up to the same
+    time (e.g. today until 10:15 am vs yesterday until 10:15 am).
+  - Cards with trend line and % change: **Sessions**, **Revenue** (confirmed payments minus refunds,
+    on the day the payment was confirmed), **Orders placed** (paid or awaiting payment) and
+    **Average order value** (revenue ÷ orders paid; fully refunded orders not counted).
+  - **Conversion funnel**: Browsing → Viewed a product → Added to cart → Checkout started →
+    Purchase, with % of visits, step conversion ("56% of browsing") and drop-off between steps; a
+    purchase counts once payment is
+    confirmed, even after the visit ended. **Conversion rate**, with its change in percentage points;
+    for a fair comparison the previous period only counts payments made within the same time after
+    its end (bank transfers are paid hours or days later).
+  - **Top visitor locations**: sessions by country with flag and share.
+  - **Abandoned checkouts** card (count and cart value): checkout started and details entered, but
+    no order or order request within **30 minutes** (confirmed by the client; the same time the live
+    views and visitor panel use; `ANALYTICS_ABANDONED_MINUTES` overrides it for the card only). Not
+    abandoned if the same browser or the same email placed an order / sent a request later (any
+    device; email matched regardless of capitals, in either of the order's email fields). Bank transfer / PayID orders awaiting payment are
+    shown separately, never abandoned.
+  - The numbers always match the range last chosen (a slow answer for an earlier choice is ignored);
+    choosing Custom keeps the current numbers until Apply.
+  - Staff endpoint `GET /api/admin/analytics/dashboard` (cached 30 s, or 5 min for past ranges).
+  - Even layout: the four cards share one structure (value, change badge, comparison, full-width
+    trend line) so they line up exactly; the funnel and the right column (abandoned checkouts +
+    locations) always end at the same height, with no gap; one compact line per country; card
+    headers with icons; tidy on narrow screens and phones.
+
+### Changed
+- Admin home page (Dashboard): instead of a spinner until everything is ready, the page opens at
+  once and each section (performance cards, funnel, abandoned checkouts, locations, live activity,
+  stock warnings, recent orders, new customers) shows grey placeholders in its own shape until its
+  data arrives. The sections now load at the same time, so the page is ready sooner.
+- **Analytics page redesigned** to match the dashboard, and its numbers now follow the same rules:
+  - The "Live Store View" section was removed (approved by the client): it repeated what the
+    dashboard shows (funnel, visitor locations, visitors online, abandoned checkouts). The page also
+    no longer reloads hidden live data every minute.
+  - Same date filter as the dashboard: Today, Yesterday, 7 days, 30 days (default), Custom, in
+    **Melbourne time**, compared with the previous period up to the same time. (It was "Last 7 /
+    30 days / This month" in the server's clock, and days were grouped in UTC, so a late-evening
+    Melbourne order could land on the next day.)
+  - **Revenue is now counted on the day the payment was confirmed**, minus refunds, exactly like
+    the dashboard (it used the order date, so the same week could show different revenue on the
+    two pages; an order placed before the range but paid in it now counts in the range).
+  - Cards with % change: Revenue, Orders paid (with orders placed), Average order value (fully
+    refunded orders not counted, as on the dashboard; it counted them before), Refunds (amount,
+    fully / partly refunded).
+  - Revenue over time (by day, or by hour for one day), Orders by status (orders placed in the
+    period, with plain-language statuses such as "Awaiting payment"), Top products (quantity sold,
+    orders, sales) and Top customers (one row per email regardless of capitals, revenue after
+    refunds). Amounts in AUD (the page showed US-style "$" formatting before); ties listed A–Z.
+  - Grey placeholders while loading; tidy on phones.
+  - Every number on the dashboard and the Analytics page was checked against an independent
+    calculation from the raw records (13 date ranges, including both daylight saving days and
+    late-evening payments). Fixed during that check: Top customers left out an order whose main
+    email field was blank but whose older email field was filled in.
+  - Staff endpoint `GET /api/admin/analytics/reports` (cached 30 s, or 5 min for past ranges). The
+    old report endpoints are unchanged (no longer used by the admin hub).
+- Dashboard and Analytics page: gentle animations — cards fade in, trend lines draw in from the
+  left, funnel / location / top-list bars grow, and the charts and status ring animate. Switched off
+  for anyone whose device asks for reduced motion.
+- The unused "Abandoned checkouts" page (dropped by the client; the card is on the dashboard) was
+  removed from the admin hub. An old link to it now opens the dashboard instead of an empty order
+  page.
+- Cross-screen check: live visitor cards, "online now", visitor panel, activity feed and the Orders
+  list date filter were compared with the raw records and with the dashboard (779 checks). They
+  agree: e.g. the Orders list for the same Melbourne days shows the same count as "Orders placed".
+
+### Fixed
+- Admin hub messages (e.g. "Password must be at least 10 characters long") appeared behind open
+  pop-ups, so an error while editing an admin user could not be read. Messages now always show on
+  top.
+- Settings → Admin Users (add / edit): each problem is shown in red under its field when saving
+  (missing name, invalid email, password too short, email already in use); other errors show inside
+  the pop-up. The form now asks for at least 10 characters, the same as the server (it allowed 6, so
+  a 6–9 character password was only rejected after saving), with an "At least 10 characters" hint.
+- Visitor panel → Previous sessions: a visit with many orders (e.g. 7) listed every order number on one
+  line and squeezed the date and details into a narrow column. Now up to 3 order numbers are shown
+  as small labels, then "+N more" (all of them on hover).
+- Visitor location: iPhone visitors using Apple iCloud Private Relay could show in the wrong
+  country (e.g. a visitor in Melbourne shown as Pago Pago, American Samoa). The free location
+  database gives whole blocks of Apple relay addresses one location; Apple publishes the exact
+  location of each relay address. The server now keeps a copy of Apple's list (downloaded on first
+  use and daily at 04:15) and uses it first. As a second check, if the location database's country
+  contradicts the visitor's device time zone (VPNs, other relays), the time zone's country is used
+  (shown as "approximate"). Applies to live view, the visitor panel, orders and future reports;
+  visits recorded before the update keep their old location. No visitor IP is stored or sent out.
+
+---
+
+## [1.7.0] — 2026-12-02
+
+Address check fixes and the unit number reminder at checkout.
+
 ### Added
 - Order page: "Possible missing unit number" note when Google places the address on one unit of a
   building with several units (apartments, towers) and no unit number was entered. A hint only; it
@@ -57,14 +160,6 @@ commit is still shown.
   so no address check could have caught it). Needs a storefront rebuild.
 
 ### Fixed
-- Visitor location: iPhone visitors using Apple iCloud Private Relay could show in the wrong
-  country (e.g. a visitor in Melbourne shown as Pago Pago, American Samoa). The free location
-  database gives whole blocks of Apple relay addresses one location; Apple publishes the exact
-  location of each relay address. The server now keeps a copy of Apple's list (downloaded on first
-  use and daily at 04:15) and uses it first. As a second check, if the location database's country
-  contradicts the visitor's device time zone (VPNs, other relays), the time zone's country is used
-  (shown as "approximate"). Applies to live view, the visitor panel, orders and future reports;
-  visits recorded before the update keep their old location. No visitor IP is stored or sent out.
 - Address check: an address with two different suburbs or postcodes (e.g. "Kelmscott 6111" in the
   street line and "Armadale 6112" in the suburb fields, order SLT1769508B) offered a one-click
   "Suggested fix" that put the leftover suburb in as an extra address line. Conflicting addresses,

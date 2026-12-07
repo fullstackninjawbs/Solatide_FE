@@ -1,0 +1,28 @@
+/* Dashboard and Analytics page animations (admin hub only; imported by those components, so the
+   storefront never loads this file). Short and gentle; switched off when the device asks for less
+   motion. Stagger with an inline style, e.g. style={{ animationDelay: '120ms' }}. */
+
+/* Cards appear: fade in and rise slightly */
+@keyframes dash-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.dash-fade-up { animation: dash-fade-up 0.45s ease-out both; }
+
+/* Bars grow from the left (funnel, locations, top products / customers) */
+@keyframes dash-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.dash-grow-x { transform-origin: left center; animation: dash-grow-x 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Trend lines draw in from left to right (line and its soft fill together) */
+@keyframes dash-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.dash-reveal { animation: dash-reveal 1.1s cubic-bezier(0.33, 1, 0.68, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-fade-up, .dash-grow-x, .dash-reveal { animation: none; }
+}
