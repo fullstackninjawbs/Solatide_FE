@@ -6,8 +6,10 @@ notes and hard rules are in `../Server/CLAUDE.md` — they apply here too.
 
 ## Project (short)
 - Australian research-peptide store. Client contact: **Gracie** (non-technical).
-- Live checkout: **Order Request**. Analytics: M1 + M2 live; M3 visitor panel on
-  `feat/analytics-m3` (not live). Release history: `CHANGELOG.md` (identical to Server's).
+- Live checkout: **Bank transfer / PayID** (Order Request mode also exists; chosen in Admin →
+  Settings → Checkout mode). Analytics: M1 + M2 live; M3 visitor panel released in v1.6.0;
+  M4 dashboard on `feat/analytics-m4` (not released); M5 dropped; M6 = consistency + metric
+  guide. Release history: `CHANGELOG.md` (identical to Server's).
 
 ## Stack
 React + Vite, Tailwind, React Router, lucide-react icons. One codebase, two builds:
