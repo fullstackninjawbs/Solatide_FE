@@ -75,6 +75,10 @@ Branch `feat/analytics-m6` (Analytics Milestone 6).
 ### Fixed
 - Analytics page → Orders by status: when hovering the ring, the pop-up with the status and count
   showed behind the total in the middle. It now always shows on top, on a solid background.
+- Admin Dashboard: while the page was loading, a second scrollbar appeared on the right of the window
+  (next to the dashboard's own). The hidden "Loading…" text read out by screen readers inside each
+  grey placeholder was positioned against the whole page, so a placeholder low on the dashboard made
+  the page taller than the window. It now stays inside its placeholder; one scrollbar only.
 
 ---
 

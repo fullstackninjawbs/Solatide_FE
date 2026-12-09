@@ -7,8 +7,11 @@ const card = 'bg-white border border-slate-200 rounded-[20px] shadow-[0_4px_20px
 /** One grey bar or block; size and shape come from the classes passed in. */
 export const Bone = ({ className = '', style }) => <span className={`block bg-slate-200/70 rounded-md ${className}`} style={style} />;
 
+// `relative` keeps the hidden "Loading…" text inside this block. Without it the text is positioned
+// against the whole page, so a placeholder low down on the dashboard made the page itself taller
+// than the window and a second scrollbar appeared while the dashboard was loading.
 const Loading = ({ label, className = '', children }) => (
-  <div role="status" aria-busy="true" aria-label={label} className={`animate-pulse ${className}`}>
+  <div role="status" aria-busy="true" aria-label={label} className={`relative animate-pulse ${className}`}>
     {children}
     <span className="sr-only">{label}</span>
   </div>
