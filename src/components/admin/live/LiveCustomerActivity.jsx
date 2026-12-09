@@ -1,4 +1,4 @@
-// Dashboard "Live customer activity": recent visitor cards, the live "online now" count and the
+// Dashboard "Live customer activity": the "Right now" flow (online visitors from browsing to ordered), recent visitor cards, the live "online now" count and the
 // "All activity" feed, which expands below on the same page. Updates arrive on their own (no
 // refresh). Closing the visitor panel or collapsing the feed keeps the page where it was.
 // Styling: the standard admin dashboard panel (white, slate border, 24px corners).
@@ -9,6 +9,7 @@ import useActivityFeed from './useActivityFeed';
 import VisitorCard from './VisitorCard';
 import ActivityFeed from './ActivityFeed';
 import VisitorPanel from './VisitorPanel';
+import LiveFlow from './LiveFlow';
 import { VisitorCardsSkeleton } from '../dashboard/DashboardSkeleton';
 
 export default function LiveCustomerActivity() {
@@ -71,6 +72,8 @@ export default function LiveCustomerActivity() {
           </button>
         </div>
       </div>
+
+      <LiveFlow flow={live.flow} onlineNow={live.onlineNow} loaded={live.loaded} />
 
       {!live.loaded ? (
         <VisitorCardsSkeleton />

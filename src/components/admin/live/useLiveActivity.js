@@ -53,7 +53,7 @@ export default function useLiveActivity({ cardLimit = 6 } = {}) {
       }
       return next;
     });
-    setPresence((prev) => new Map(prev).set(card.sessionId, { lastActivityAt: card.lastActivityAt, leftAt: card.leftAt }));
+    setPresence((prev) => new Map(prev).set(card.sessionId, { lastActivityAt: card.lastActivityAt, leftAt: card.leftAt, step: card.step }));
   }, []);
 
   const loadSnapshot = useCallback(async () => {
@@ -168,6 +168,18 @@ export default function useLiveActivity({ cardLimit = 6 } = {}) {
     return n;
   }, [presence, now, definitions]);
 
+  // "Right now" flow: the visits counted in "online now", each once, by what they are doing at this
+  // moment, from their latest action (server rule: live/cards.ts currentStep / liveFlow). Someone who
+  // went back from checkout to the product pages counts as browsing again. Always adds up to "online now".
+  const flow = useMemo(() => {
+    const f = { browsing: 0, cart: 0, checkout: 0, ordered: 0 };
+    for (const p of presence.values()) {
+      if (liveStatus(p, now, definitions) !== 'active') continue;
+      f[f[p.step] === undefined ? 'browsing' : p.step] += 1;
+    }
+    return f;
+  }, [presence, now, definitions]);
+
   const statusOf = useCallback(
     (sessionId) => liveStatus(presence.get(sessionId) || cards.get(sessionId), now, definitions),
     [presence, cards, now, definitions]
@@ -181,5 +193,5 @@ export default function useLiveActivity({ cardLimit = 6 } = {}) {
     return () => listeners.current.delete(fn);
   }, []);
 
-  return { cards: visibleCards, windowHours, onlineNow, connection, loaded, now, definitions, statusOf, cardOf, subscribeActivity };
+  return { cards: visibleCards, windowHours, onlineNow, flow, connection, loaded, now, definitions, statusOf, cardOf, subscribeActivity };
 }

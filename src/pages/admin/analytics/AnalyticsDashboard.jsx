@@ -107,18 +107,19 @@ const StatusCard = ({ statuses, total }) => (
     ) : (
       <>
         <div className="relative h-[190px] mt-4">
+          {/* Centre total first, so the hover tooltip (drawn later, z-10) always shows on top of it */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-[26px] font-bold text-brand-navy leading-none tabular-nums">{num(total)}</span>
+            <span className="text-[11px] text-slate-400 mt-1">orders placed</span>
+          </div>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie data={statuses} dataKey="count" nameKey="status" innerRadius={62} outerRadius={88} paddingAngle={statuses.length > 1 ? 2 : 0} stroke="none" animationBegin={350} animationDuration={1000} animationEasing="ease-out">
                 {statuses.map((s) => <Cell key={s.status} fill={statusInfo(s.status).color} />)}
               </Pie>
-              <Tooltip formatter={(v, n) => [`${num(v)} order${v === 1 ? '' : 's'}`, statusInfo(n).label]} contentStyle={{ borderRadius: 12, border: '1px solid #F1F5F9', fontSize: 12.5 }} />
+              <Tooltip formatter={(v, n) => [`${num(v)} order${v === 1 ? '' : 's'}`, statusInfo(n).label]} contentStyle={{ borderRadius: 12, border: '1px solid #F1F5F9', fontSize: 12.5, background: '#fff', boxShadow: '0 4px 14px rgba(15,23,42,0.08)' }} wrapperStyle={{ zIndex: 10 }} />
             </PieChart>
           </ResponsiveContainer>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[26px] font-bold text-brand-navy leading-none tabular-nums">{num(total)}</span>
-            <span className="text-[11px] text-slate-400 mt-1">orders placed</span>
-          </div>
         </div>
         <ul className="mt-4 space-y-2">
           {statuses.map((s) => {

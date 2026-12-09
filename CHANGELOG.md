@@ -46,6 +46,36 @@ commit is still shown.
 
 ## [Unreleased]
 
+Branch `feat/analytics-m6` (Analytics Milestone 6).
+
+### Added
+- Dashboard → Live Customer Activity: **"Right now"** flow, requested by the client (it was part
+  of the removed "Live Store View"). Shows the visitors online now by what they are doing at
+  this moment: **Browsing → In cart → Checking out → Ordered**, with the share of each. Each
+  online visitor is counted once, by their **latest action** (not the furthest step of the visit):
+  someone who started checkout and then went back to the product pages counts as Browsing again,
+  and moves back to Checking out if they return to checkout. The four numbers always add up to
+  "Online now". Steps: Ordered = just placed an order / sent an order request, or on the thank-you /
+  bank details / order page after ordering this visit; Checking out = on the checkout page; In cart =
+  latest action changed the cart and the cart drawer is still open (closing the drawer, by the X,
+  clicking outside or "continue shopping", puts them back to Browsing on the same page, until their
+  next cart action); Browsing = anything else. The storefront sends a small "cart closed" signal for
+  this (with any actions still waiting, so it always arrives after them); it is not a recorded
+  action, so the visitor cards, activity feed and visitor panel are unchanged. A storefront rebuild
+  is needed for the signal to reach visitors. Updates live with
+  every action and heartbeat (no refresh); a visitor who closes the tab leaves both at once.
+  (An order counted as Ordered can still be awaiting its bank transfer.) The live snapshot (`GET /api/admin/analytics/live/visitors`) now also returns
+  `flow`, and each visitor card and open visit a `step` (what they are doing now) and an `outcome`
+  (how far the visit got, unchanged rule used by the visitor panel).
+  Styling: each step has its own colour (soft tint and a coloured line on top once someone is at
+  that step), a "% of online" badge, a number that pops when it changes, and arrows between the
+  steps; empty steps are greyed out; a pulsing dot next to "Right now" while anyone is online. On
+  phones the icon sits above the step name so names are never cut off.
+
+### Fixed
+- Analytics page → Orders by status: when hovering the ring, the pop-up with the status and count
+  showed behind the total in the middle. It now always shows on top, on a solid background.
+
 ---
 
 ## [1.8.0] — 2026-12-07

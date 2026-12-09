@@ -233,6 +233,8 @@ const isNotFoundPage = (path) => hasWindow() && window.__SLAT_NOT_FOUND_PATH__ =
 
 let queue = []; // { sessionId, context, event }
 let flushTimer = null;
+// The cart drawer was closed: sent with the next request (see trackCartClosed)
+let cartClosedPending = false;
 
 // Outbox: queued events are also kept in localStorage until they were sent from a live page.
 // Events sent while the page closes (beacon on pagehide) stay in it, and the next page load sends
@@ -273,8 +275,11 @@ const send = (payload) => {
  */
 function flush(closing = false, left = false) {
   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  const cartClosed = cartClosedPending;
+  cartClosedPending = false;
   if (!queue.length) {
-    if (left) sendLeft();
+    if (left) sendLeft(cartClosed);
+    else if (cartClosed) sendCartClosed();
     return;
   }
   const items = queue;
@@ -290,7 +295,7 @@ function flush(closing = false, left = false) {
   }
   for (const [sessionId, { context, events }] of bySession) {
     for (let i = 0; i < events.length; i += MAX_BATCH) {
-      send(JSON.stringify({ visitorId, sessionId, sentAt: Date.now(), context: withLocation(context), events: events.slice(i, i + MAX_BATCH), ...(left ? { ping: true, left: true } : {}) }));
+      send(JSON.stringify({ visitorId, sessionId, sentAt: Date.now(), context: withLocation(context), events: events.slice(i, i + MAX_BATCH), ...(left ? { ping: true, left: true } : {}), ...(cartClosed ? { cartClosed: true } : {}) }));
     }
   }
 }
@@ -339,11 +344,19 @@ function sendPing() {
 }
 
 /** "Left": the tab was hidden or closed, so the visitor stops counting as active right away. */
-function sendLeft() {
+function sendLeft(cartClosed = false) {
   if (trackingOff()) return;
   const session = openSession();
   if (!session) return;
-  send(JSON.stringify({ visitorId: getVisitorId(), sessionId: session.id, sentAt: Date.now(), context: withLocation(session.context), ping: true, left: true }));
+  send(JSON.stringify({ visitorId: getVisitorId(), sessionId: session.id, sentAt: Date.now(), context: withLocation(session.context), ping: true, left: true, ...(cartClosed ? { cartClosed: true } : {}) }));
+}
+
+/** Cart drawer closed with no actions waiting: a heartbeat that carries the signal. */
+function sendCartClosed() {
+  if (trackingOff()) return;
+  const session = openSession();
+  if (!session) return;
+  send(JSON.stringify({ visitorId: getVisitorId(), sessionId: session.id, sentAt: Date.now(), context: withLocation(session.context), ping: true, cartClosed: true }));
 }
 
 if (hasWindow() && !isPrerendering()) {
@@ -447,6 +460,17 @@ export function cartSnapshot(cartItems) {
     unitPrice: priceOf(i.price),
   }));
   return { items };
+}
+
+/**
+ * The cart drawer was closed (CartContext). Sent straight away, in the same request as any actions
+ * still waiting, so it always arrives after them. Admin "Right now" then shows the visitor as browsing
+ * again instead of "In cart". Not a recorded action: nothing is added to the activity feed or cards.
+ */
+export function trackCartClosed() {
+  if (trackingOff()) return;
+  cartClosedPending = true;
+  flush();
 }
 
 /**

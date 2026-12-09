@@ -1,5 +1,5 @@
 import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
-import { trackCartChange } from '../utils/analytics';
+import { trackCartChange, trackCartClosed } from '../utils/analytics';
 import { toast } from 'react-hot-toast';
 
 const CartContext = createContext();
@@ -16,6 +16,14 @@ export const CartProvider = ({ children }) => {
     const [cartItems, setCartItems] = useState([]);
     const [isCartInitialized, setIsCartInitialized] = useState(false);
     const [isCartOpen, setIsCartOpen] = useState(false);
+
+    // Tracking: the drawer went from open to closed (any way: X, outside click, continue shopping,
+    // checkout button), so admin "Right now" shows the visitor as browsing again
+    const wasCartOpen = useRef(false);
+    useEffect(() => {
+        if (wasCartOpen.current && !isCartOpen) trackCartClosed();
+        wasCartOpen.current = isCartOpen;
+    }, [isCartOpen]);
 
     // Initial load from localStorage AFTER initial render to ensure deterministic hydration
     useEffect(() => {
