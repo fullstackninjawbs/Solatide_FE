@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { useNavigate } from 'react-router-dom';
 import { useCurrency } from '../context/CurrencyContext';
 import { loadCheckoutConfig } from '../hooks/useCheckoutConfig';
+import CartUpdateNotice from './CartUpdateNotice';
 
 const CartDrawer = () => {
     const {
@@ -80,6 +81,9 @@ const CartDrawer = () => {
                         <X size={20} />
                     </button>
                 </div>
+
+                {/* Prices / stock changed since the items were added (CartContext.refreshCart) */}
+                <CartUpdateNotice className="mx-6 mt-4" />
 
                 {/* Cart Items */}
                 <div className="flex-1 overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-slate-200">

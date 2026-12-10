@@ -73,6 +73,16 @@ Branch `feat/analytics-m6` (Analytics Milestone 6).
   phones the icon sits above the step name so names are never cut off.
 
 ### Fixed
+- Storefront cart showed **old prices** after a price was changed in the admin (the cart remembers
+  prices in the browser), so the cart and checkout total could differ from what the order then
+  charged. The order itself was always priced from the database, so no one was charged a wrong
+  price. The cart now checks its items with the store when the site loads with a saved cart, when
+  the cart opens (at most every 15 s) and when the checkout page opens: prices are updated, a
+  quantity above the stock left is lowered, and items that can no longer be bought (unpublished,
+  deleted, out of stock) are removed. A short notice tells the customer what changed ("Your cart has
+  been updated…"). Orders are still re-priced by the server when placed. New public endpoint
+  `POST /api/checkout/cart-check` (same price / variant / stock rules as placing an order; read-only;
+  public rate limit). Needs a storefront rebuild.
 - Analytics page → Orders by status: when hovering the ring, the pop-up with the status and count
   showed behind the total in the middle. It now always shows on top, on a solid background.
 - Admin Dashboard: while the page was loading, a second scrollbar appeared on the right of the window

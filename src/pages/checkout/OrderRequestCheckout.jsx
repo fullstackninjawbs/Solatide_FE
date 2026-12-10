@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ChevronDown, FileText, Info, Lock, ShoppingBag } from 'lucide-react';
 import Logo from '../../components/Logo';
 import DiscountCodeBox from '../../components/checkout/DiscountCodeBox';
+import CartUpdateNotice from '../../components/CartUpdateNotice';
 import { useCart } from '../../context/CartContext';
 import { apiService } from '../../services/api';
 import { trackBeginCheckout, trackCheckoutStage, trackCheckoutContact, trackCheckoutError, finishCheckout, getVisitorContext } from '../../utils/analytics';
@@ -75,6 +76,7 @@ const Err = ({ text }) => (text ? <span className="mt-1 flex items-center gap-1 
 const Summary = ({ cartItems, subtotal, shipping, total, discount, discountBox }) => (
   <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-[0_4px_20px_-10px_rgba(16,42,92,0.12)]">
     <h2 className="text-[18px] font-semibold text-[#102a5c]">Order Summary <span className="text-[14px] text-slate-500">({cartItems.reduce((s, i) => s + (Number(i.quantity) || 0), 0)} item{cartItems.reduce((s, i) => s + (Number(i.quantity) || 0), 0) === 1 ? '' : 's'})</span></h2>
+    <CartUpdateNotice className="mt-4" />
     <ul className="mt-4 divide-y divide-slate-100">
       {cartItems.map((item) => (
         <li key={item.cartItemId} className="flex items-center gap-4 py-4">
@@ -104,7 +106,16 @@ const Summary = ({ cartItems, subtotal, shipping, total, discount, discountBox }
 );
 
 const OrderRequestCheckout = ({ config }) => {
-  const { cartItems, cartTotalPrice, clearCart } = useCart();
+  const { cartItems, cartTotalPrice, clearCart, refreshCart } = useCart();
+  // Opening checkout re-checks the cart's prices and stock with the store, so the total shown is the
+  // one the request will use (the server re-prices it again when it is sent)
+  const cartReady = cartItems.length > 0;
+  useEffect(() => {
+    if (!cartReady) return undefined;
+    const t = setTimeout(() => refreshCart({ force: true }), 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartReady]);
   const [form, setForm] = useState(EMPTY);
   const [country, setCountry] = useState('AU');
   const [errors, setErrors] = useState({});

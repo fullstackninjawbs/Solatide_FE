@@ -180,6 +180,14 @@ export const apiService = {
       body: JSON.stringify(data)
     });
   },
+  // Current price / stock of the cart's lines: { items: [{ productId, variantId?, quantity }] } → { lines }
+  checkCart: async (items) => {
+    return customFetch(`${API_URL}/api/checkout/cart-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items })
+    });
+  },
   submitOrderRequest: async (data) => {
     return customFetch(`${API_URL}/api/checkout/order-request`, {
       method: 'POST',

@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import { trackCartChange, trackCartClosed } from '../utils/analytics';
 import { toast } from 'react-hot-toast';
+import { apiService } from '../services/api';
 
 const CartContext = createContext();
 
@@ -186,6 +187,88 @@ export const CartProvider = ({ children }) => {
         });
     };
 
+    // ─── Current prices ─────────────────────────────────────────────────────────
+    // The cart is remembered in the browser with the price at the time each item was added. It asks
+    // the server for the current price and stock (same rules as placing the order) when the site
+    // loads with a saved cart, when the drawer opens and on the checkout page, and updates itself:
+    // new price, quantity lowered to the stock left, items that can no longer be bought removed.
+    // `cartNotice` tells the customer what changed. The order is still re-priced by the server.
+    const [cartNotice, setCartNotice] = useState(null); // { changed: [], removed: [], reduced: [{ name, qty }] }
+    const cartRef = useRef(cartItems);
+    useEffect(() => { cartRef.current = cartItems; }, [cartItems]);
+    const cartCheck = useRef({ at: 0, running: false });
+    const CART_CHECK_EVERY_MS = 15_000;
+    const keyOf = (i) => i.cartItemId || i._id || i.id;
+    const nameOf = (i) => [i.name || i.title || 'An item', i.selectedVariant?.title && !/^default title$/i.test(i.selectedVariant.title) ? i.selectedVariant.title : ''].filter(Boolean).join(' — ');
+    const priceNum = (p) => (typeof p === 'number' ? p : parseFloat(String(p ?? '').replace(/,/g, '').match(/\d+(\.\d+)?/)?.[0] ?? 'NaN'));
+
+    const refreshCart = async ({ force = false } = {}) => {
+        const sent = cartRef.current;
+        if (!sent.length || cartCheck.current.running) return;
+        if (!force && Date.now() - cartCheck.current.at < CART_CHECK_EVERY_MS) return;
+        cartCheck.current = { at: Date.now(), running: true };
+        try {
+            const res = await apiService.checkCart(sent.map((i) => ({
+                productId: i._id || i.product || i.id,
+                variantId: i.selectedVariant?._id || undefined,
+                quantity: Math.min(100, Math.max(1, Math.floor(Number(i.quantity) || 1))),
+            })));
+            const json = await res.json().catch(() => null);
+            const lines = json?.success && Array.isArray(json.data?.lines) ? json.data.lines : null;
+            if (!lines || lines.length !== sent.length) return; // could not check: keep the cart as it is
+            const byKey = new Map(sent.map((i, n) => [keyOf(i), lines[n]]));
+            // Worked out from the cart as it is now (the customer may have changed it meanwhile)
+            const current = cartRef.current;
+            const changed = [], removed = [], reduced = [];
+            const next = [];
+            for (const item of current) {
+                const line = byKey.get(keyOf(item));
+                if (!line) { next.push(item); continue; } // added after the check was sent
+                if (!line.ok || line.stock === 0) { removed.push(nameOf(item)); continue; }
+                let updated = item;
+                if (Number.isFinite(line.price) && Math.abs(priceNum(item.price) - line.price) > 0.004) {
+                    changed.push(nameOf(item));
+                    updated = { ...updated, price: line.price, ...(updated.selectedVariant ? { selectedVariant: { ...updated.selectedVariant, price: line.price } } : {}) };
+                }
+                if (typeof line.stock === 'number') {
+                    // Keep the cart's own stock limits current too (quantity buttons)
+                    updated = updated.selectedVariant
+                        ? { ...updated, selectedVariant: { ...updated.selectedVariant, stockQty: line.stock } }
+                        : { ...updated, stockQuantity: line.stock };
+                    if (updated.quantity > line.stock) {
+                        reduced.push({ name: nameOf(item), qty: line.stock });
+                        updated = { ...updated, quantity: line.stock };
+                    }
+                }
+                next.push(updated);
+            }
+            if (changed.length || removed.length || reduced.length || next.some((it, n) => it !== current[n])) {
+                setCartItems(next);
+            }
+            if (changed.length || removed.length || reduced.length) setCartNotice({ changed, removed, reduced });
+        } catch {
+            /* offline / server busy: keep the cart; the order is re-priced by the server anyway */
+        } finally {
+            cartCheck.current.running = false;
+        }
+    };
+    const dismissCartNotice = () => setCartNotice(null);
+
+    // Saved cart on page load, and each time the drawer opens
+    // (started from a timer callback: the check updates the cart only after the server answers)
+    useEffect(() => {
+        if (!isCartInitialized) return undefined;
+        const t = setTimeout(() => refreshCart(), 0);
+        return () => clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isCartInitialized]);
+    useEffect(() => {
+        if (!isCartOpen) return undefined;
+        const t = setTimeout(() => refreshCart(), 0);
+        return () => clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isCartOpen]);
+
     const cartTotalCount = cartItems.reduce((total, item) => total + item.quantity, 0);
 
     // We parse the price string from products (e.g. "Rs. 1,400.00") into a number.
@@ -200,6 +283,7 @@ export const CartProvider = ({ children }) => {
 
     const clearCart = () => {
         setCartItems([]);
+        setCartNotice(null);
     };
 
     return (
@@ -212,7 +296,10 @@ export const CartProvider = ({ children }) => {
             updateQuantity,
             cartTotalCount,
             cartTotalPrice,
-            clearCart
+            clearCart,
+            refreshCart,
+            cartNotice,
+            dismissCartNotice
         }}>
             {children}
         </CartContext.Provider>
