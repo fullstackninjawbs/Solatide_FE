@@ -211,42 +211,9 @@ export const apiService = {
     return customFetch(`${API_URL}/api/checkout/bank-order/${encodeURIComponent(id)}?${q.toString()}`);
   },
   // ─── Analytics (Admin) ────────────────────────────────────────────────────────
-  getAnalyticsSummary: async (queryString = '') => {
-    return customFetch(`${API_URL}/api/admin/analytics/orders/summary${queryString ? `?${queryString}` : ''}`, {
-      method: 'GET',
-      headers: getAuthHeaders(),
-    });
-  },
-  getAnalyticsOrdersByDay: async (queryString = '') => {
-    return customFetch(`${API_URL}/api/admin/analytics/orders/by-day${queryString ? `?${queryString}` : ''}`, {
-      method: 'GET',
-      headers: getAuthHeaders(),
-    });
-  },
-  getAnalyticsOrdersByStatus: async (queryString = '') => {
-    return customFetch(`${API_URL}/api/admin/analytics/orders/by-status${queryString ? `?${queryString}` : ''}`, {
-      method: 'GET',
-      headers: getAuthHeaders(),
-    });
-  },
-  getAnalyticsRevenueByProduct: async (queryString = '') => {
-    return customFetch(`${API_URL}/api/admin/analytics/revenue/by-product${queryString ? `?${queryString}` : ''}`, {
-      method: 'GET',
-      headers: getAuthHeaders(),
-    });
-  },
-  getAnalyticsTopCustomers: async (queryString = '') => {
-    return customFetch(`${API_URL}/api/admin/analytics/customers/top${queryString ? `?${queryString}` : ''}`, {
-      method: 'GET',
-      headers: getAuthHeaders(),
-    });
-  },
   // Live customer activity (dashboard)
   getLiveVisitors: async (limit = 6) => {
     return customFetch(`${API_URL}/api/admin/analytics/live/visitors?limit=${limit}`, { method: 'GET', headers: getAuthHeaders(), cache: 'no-store' });
-  },
-  getLiveVisitor: async (sessionId) => {
-    return customFetch(`${API_URL}/api/admin/analytics/live/visitors/${encodeURIComponent(sessionId)}`, { method: 'GET', headers: getAuthHeaders(), cache: 'no-store' });
   },
   /** Visitor panel tabs: the visit, the visitor, their other visits (paged) and their orders. */
   getVisitorProfile: async (sessionId, page = 1) => {
@@ -263,12 +230,6 @@ export const apiService = {
       headers: { ...getAuthHeaders(), Accept: 'text/event-stream' },
       cache: 'no-store',
       signal,
-    });
-  },
-  getAnalyticsOverview: async (queryString = '') => {
-    return customFetch(`${API_URL}/api/admin/analytics/overview${queryString ? `?${queryString}` : ''}`, {
-      method: 'GET',
-      headers: getAuthHeaders(),
     });
   },
   getAnalyticsAttribution: async (queryString = '') => {
@@ -499,8 +460,9 @@ export const apiService = {
       headers: getAuthHeaders(),
     });
   },
-  softDeleteAdminOrder: async (id) => {
-    return customFetch(`${API_URL}/api/admin/order/${id}/soft-delete`, {
+  // notifyCustomer: "Email the customer" ticked (only used when deleting cancels an unpaid order)
+  softDeleteAdminOrder: async (id, { notifyCustomer = false } = {}) => {
+    return customFetch(`${API_URL}/api/admin/order/${id}/soft-delete${notifyCustomer ? '?notifyCustomer=1' : ''}`, {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });
@@ -542,6 +504,12 @@ export const apiService = {
     return customFetch(`${API_URL}/api/admin/order/${id}/send-confirmation`, {
       method: 'POST',
       headers: { ...getAuthHeaders() }
+    });
+  },
+  sendAdminCancellationEmail: async (id) => {
+    return customFetch(`${API_URL}/api/admin/order/${id}/send-cancellation`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
     });
   },
   resendAdminPaymentDetails: async (id) => {
@@ -692,6 +660,31 @@ export const apiService = {
   getPublicHomepage: async () => {
     return customFetch(`${API_URL}/api/v1/content/homepage`, {
       method: 'GET'
+    });
+  },
+  // Policy pages (Shipping, Privacy, Terms, Refunds): content null = built-in wording
+  getPublicPolicyPage: async (key) => {
+    return customFetch(`${API_URL}/api/v1/content/policies/${encodeURIComponent(key)}`, {
+      method: 'GET'
+    });
+  },
+  getAdminPolicyPages: async () => {
+    return customFetch(`${API_URL}/api/admin/content/policies`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+  },
+  getAdminPolicyPage: async (key) => {
+    return customFetch(`${API_URL}/api/admin/content/policies/${encodeURIComponent(key)}`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+  },
+  updateAdminPolicyPage: async (key, payload) => {
+    return customFetch(`${API_URL}/api/admin/content/policies/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify(payload)
     });
   },
   getAdminHomepage: async () => {

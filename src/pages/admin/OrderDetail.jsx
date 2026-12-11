@@ -31,6 +31,7 @@ import { AdminPrimaryButton } from '../../components/admin/AdminPrimaryButton';
 import { AdminSecondaryButton } from '../../components/admin/AdminSecondaryButton';
 import ShipmentPanel from '../../components/admin/orders/ShipmentPanel';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../../components/admin/feedback/ConfirmProvider';
 import { getUserFriendlyErrorMessage } from '../../utils/getUserFriendlyErrorMessage';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -77,6 +78,7 @@ const OrderDetail = () => {
   const [addingNote, setAddingNote] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const confirm = useConfirm();
   const [shipmentError, setShipmentError] = useState(null);
   const [creatingLabel, setCreatingLabel] = useState(false);
   const [checkingStarshipit, setCheckingStarshipit] = useState(false);
@@ -237,16 +239,72 @@ The order becomes Paid / Processing and the customer is emailed their order conf
     const stockNote = hasReservation || !isManual
       ? 'The reserved stock is released.'
       : 'This older manual order has no stock record, so its stock is NOT released automatically: adjust it on the Inventory page if needed.';
-    if (!window.confirm(`Cancel order ${order.orderNumber}? ${stockNote} No email is sent to the customer.`)) return;
+    const to = order.customer?.email || order.customerEmail;
+    // Gracie: no automatic cancellation email; a tick box (unticked by default) to email the customer
+    const answer = await confirm({
+      title: `Cancel order #${order.orderNumber}?`,
+      description: stockNote,
+      confirmLabel: 'Cancel order',
+      cancelLabel: 'Keep order',
+      variant: 'warning',
+      ...(to ? { checkbox: { label: 'Email the customer that this order was cancelled', hint: `Sends the cancellation email with the order summary to ${to}.` } } : {}),
+    });
+    const confirmed = typeof answer === 'object' ? answer.confirmed : answer;
+    if (!confirmed) return;
+    const notifyCustomer = typeof answer === 'object' && answer.checked;
     try {
       setUpdating(true);
-      const res = await apiService.updateAdminOrderStatus(id, { paymentStatus: 'cancelled', status: 'cancelled' });
+      const res = await apiService.updateAdminOrderStatus(id, { paymentStatus: 'cancelled', status: 'cancelled', ...(notifyCustomer ? { notifyCustomer: true } : {}) });
       const data = await res.json();
       if (res.ok && data.success) {
         setOrder(data.data.order);
-        toast.success('Order cancelled, stock released');
+        const mail = data.data.cancellationEmail;
+        if (mail === 'sent') {
+          toast.success(`Order cancelled, stock released. Cancellation email is being sent to ${to}`);
+          reloadOrderSoon();
+        }
+        else if (mail === 'failed' || mail === 'no_email') toast.error('Order cancelled, stock released, but the cancellation email could not be sent. Use "Send cancellation email" to try again.');
+        else toast.success('Order cancelled, stock released');
       } else {
         toast.error(data.message || 'Update failed');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Network error');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  // The email goes out in the background; reload shortly so its "delivered" timeline line shows
+  const reloadOrderSoon = () => setTimeout(() => {
+    apiService.getAdminOrderById(id).then((r) => r.json()).then((d) => { if (d.success && d.data?.order) setOrder(d.data.order); }).catch(() => { });
+  }, 5000);
+
+  // Cancelled order: email the customer the (fixed) cancellation email with the order summary.
+  const handleSendCancellation = async () => {
+    const to = order.customer?.email || order.customerEmail;
+    const sentAt = order.cancellationEmailSentAt
+      ? new Date(order.cancellationEmailSentAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', dateStyle: 'medium', timeStyle: 'short' })
+      : null;
+    const ok = await confirm({
+      title: sentAt ? 'Send the cancellation email again?' : 'Send cancellation email?',
+      description: `Email ${to} that order #${order.orderNumber} was cancelled, with a summary of what they ordered.`,
+      warningText: sentAt ? `It was already sent on ${sentAt} (Melbourne time).` : undefined,
+      confirmLabel: sentAt ? 'Send again' : 'Send email',
+      variant: 'info',
+    });
+    if (!ok) return;
+    try {
+      setUpdating(true);
+      const res = await apiService.sendAdminCancellationEmail(id);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setOrder(data.data.order);
+        toast.success(data.message || 'Cancellation email is being sent');
+        reloadOrderSoon();
+      } else {
+        toast.error(data.message || 'Could not send the email');
       }
     } catch (err) {
       console.error(err);
@@ -842,6 +900,17 @@ The order becomes Paid / Processing and the customer is emailed their order conf
                         className="flex items-center gap-1.5 px-3 py-1 text-[13px] font-semibold rounded-full border whitespace-nowrap shrink-0 leading-5 tracking-normal bg-white text-slate-600 border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50"
                       >
                         Cancel & release stock
+                      </button>
+                    )}
+                    {paymentStatus === 'cancelled' && !order.isDeleted && customerEmail && (
+                      <button
+                        onClick={handleSendCancellation}
+                        disabled={updating}
+                        title={order.cancellationEmailSentAt ? 'Already sent: you can send it again' : 'Email the customer that this order was cancelled'}
+                        className="flex items-center gap-1.5 px-3 py-1 text-[13px] font-semibold rounded-full border whitespace-nowrap shrink-0 leading-5 tracking-normal bg-white text-slate-600 border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50 print:hidden"
+                      >
+                        <Mail size={14} />
+                        {order.cancellationEmailSentAt ? 'Cancellation email sent · Resend' : 'Send cancellation email'}
                       </button>
                     )}
                   </div>

@@ -303,6 +303,13 @@ const TRACKABLE_STAGES = new Set(['label_created', 'in_transit', 'delayed', 'out
 const TH = 'text-left px-3 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap';
 
 // ─── Main Component ───────────────────────────────────────────────────────────
+// Deleting an unpaid bank transfer / PayID or manual order also cancels it (server: cancelAndReleaseIfUnpaidBank);
+// only then, and only with a customer email, can the cancellation email be sent.
+const deleteWillCancel = (o) => Boolean(o)
+  && (o.paymentStatus || 'pending') === 'pending'
+  && (BANK_METHODS.includes(o.paymentMethod) || o.source === 'admin_manual')
+  && Boolean(o.customer?.email || o.customerEmail);
+
 const OrderList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -327,6 +334,8 @@ const OrderList = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteModalMode, setDeleteModalMode] = useState('single');
   const [orderToDelete, setOrderToDelete] = useState(null);
+  // "Email the customer that this order was cancelled" in the delete dialog (unticked by default)
+  const [notifyOnDelete, setNotifyOnDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState([]);
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
@@ -475,10 +484,13 @@ const OrderList = () => {
     if (!orderToDelete) return;
     setIsDeleting(true);
     try {
-      const res = await apiService.softDeleteAdminOrder(orderToDelete._id);
+      const notifyCustomer = deleteWillCancel(orderToDelete) && notifyOnDelete;
+      const res = await apiService.softDeleteAdminOrder(orderToDelete._id, { notifyCustomer });
       const data = await res.json();
       if (data.success) {
-        toast.success('Order moved to deleted orders list');
+        if (data.cancellationEmail === 'sent') toast.success('Order cancelled and moved to deleted orders. Cancellation email is being sent.');
+        else if (data.cancellationEmail) toast.error('Order cancelled and moved to deleted orders, but the cancellation email could not be sent.');
+        else toast.success('Order moved to deleted orders list');
         setDeleteModalOpen(false);
         setOrderToDelete(null);
         fetchOrders();
@@ -910,6 +922,7 @@ const OrderList = () => {
                           <button
                             onClick={() => {
                               setOrderToDelete(order);
+                              setNotifyOnDelete(false);
                               setDeleteModalMode('single');
                               setDeleteModalOpen(true);
                             }}
@@ -952,6 +965,21 @@ const OrderList = () => {
                 : 'Are you sure you want to delete this order? It will be moved to the '}
               <strong>Deleted Orders</strong> tab and can be viewed there later.
             </p>
+            {deleteModalMode === 'single' && deleteWillCancel(orderToDelete) && (
+              <label className="-mt-3 mb-6 flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={notifyOnDelete}
+                  onChange={(e) => setNotifyOnDelete(e.target.checked)}
+                  disabled={isDeleting}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-blue focus:ring-brand-blue"
+                />
+                <span className="text-[13px] leading-snug">
+                  <span className="block font-semibold text-slate-800">Email the customer that this order was cancelled</span>
+                  <span className="block mt-0.5 text-slate-500">This unpaid order is cancelled when deleted. Leave unticked for test or spam orders.</span>
+                </span>
+              </label>
+            )}
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => {

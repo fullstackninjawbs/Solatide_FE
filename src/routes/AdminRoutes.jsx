@@ -24,6 +24,8 @@ const PageList = lazyWithRetry(() => import('../pages/admin/content/PageList'));
 const PageForm = lazyWithRetry(() => import('../pages/admin/content/PageForm'));
 const RedirectList = lazyWithRetry(() => import('../pages/admin/content/RedirectList'));
 const HomepageEditor = lazyWithRetry(() => import('../pages/admin/content/HomepageEditor'));
+const PolicyPageList = lazyWithRetry(() => import('../pages/admin/content/PolicyPageList'));
+const PolicyPageEditor = lazyWithRetry(() => import('../pages/admin/content/PolicyPageEditor'));
 const AnalyticsDashboard = lazyWithRetry(() => import('../pages/admin/analytics/AnalyticsDashboard'));
 const OrderList = lazyWithRetry(() => import('../pages/admin/OrderList'));
 const CreateOrder = lazyWithRetry(() => import('../pages/admin/CreateOrder'));
@@ -81,6 +83,8 @@ const AdminRoutes = () => (
             <Route path="content/faqs" element={<FaqList />} />
             <Route path="content/redirects" element={<RedirectList />} />
             <Route path="content/homepage" element={<HomepageEditor />} />
+            <Route path="content/policies" element={<PolicyPageList />} />
+            <Route path="content/policies/:key" element={<PolicyPageEditor />} />
             <Route path="reviews" element={<Placeholder>Reviews Moderation (Phase 4)</Placeholder>} />
             <Route path="cms" element={<Placeholder>Static Pages &amp; CMS Editor (Phase 4)</Placeholder>} />
             <Route path="settings" element={<Placeholder>System Configuration (Phase 4)</Placeholder>} />

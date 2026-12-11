@@ -46,7 +46,12 @@ commit is still shown.
 
 ## [Unreleased]
 
-Branch `feat/analytics-m6` (Analytics Milestone 6).
+---
+
+## [1.9.0] — 2026-12-11
+
+Analytics Milestone 6 (branch `feat/analytics-m6`): editable policy pages, cancellation emails,
+consistency fixes.
 
 ### Added
 - Dashboard → Live Customer Activity: **"Right now"** flow, requested by the client (it was part
@@ -72,7 +77,55 @@ Branch `feat/analytics-m6` (Analytics Milestone 6).
   steps; empty steps are greyed out; a pulsing dot next to "Right now" while anyone is online. On
   phones the icon sits above the step name so names are never cut off.
 
+- **Order cancellation email (manual only)**, requested by the client. Sent only when an admin
+  chooses to; orders cancelled automatically for overdue payment still send no email.
+  - Order page: a **"Send cancellation email"** button on cancelled orders (asks first; after sending
+    it reads "Cancellation email sent · Resend" and warns before sending again).
+  - **Tick box "Email the customer that this order was cancelled"** (unticked by default) when
+    cancelling an unpaid order ("Cancel & release stock") and when deleting an unpaid bank transfer /
+    PayID or manual order from the Orders list (deleting those cancels them). Bulk delete is unchanged
+    (no email).
+  - The email has fixed wording in the store's email style: the order number, "no payment is due",
+    an invitation to order again, and the order summary (products, quantities, shipping, total).
+  - **Delivery timeline** on the order: "Cancellation email to … is being sent (requested by …)"
+    straight away, then "Cancellation email delivered to the email service for …" once the email
+    service (Brevo) accepts it (the order page refreshes itself a few seconds later). If every retry
+    fails (about 30 minutes), "Cancellation email to … could not be delivered: <plain reason>. Use
+    "Send cancellation email" to try again." is added and the button goes back to "Send cancellation
+    email". If the email can't even be queued, the cancel still goes through and the admin is told.
+    "Delivered" means accepted by the email service; a later bounce (e.g. a mistyped address) is not
+    visible in the Hub. Only the cancellation email is tracked this way; other emails are unchanged.
+  - New staff endpoint `POST /api/admin/order/:id/send-cancellation` (cancelled orders only);
+    `PATCH /api/admin/order/:id/status` and `DELETE /api/admin/order/:id/soft-delete` accept an
+    optional `notifyCustomer` flag; orders record `cancellationEmailSentAt`.
+  - "Send cancellation email" can be used once per order per minute (claimed atomically in the
+    database, so double clicks or two requests at once send one email); otherwise the admin sees
+    "Please wait a minute…" (429). Protects the customer's inbox and the email quota.
+- **Editable policy pages**, requested by the client. Hub → Content → **Policy pages** lists the
+  four footer pages (Terms of Services, Shipping Policy, Returns & Refunds, Privacy Policy) and
+  shows whether each one was edited and when / by whom. In each page staff can edit the title,
+  the intro text, the highlighted notice box (e.g. "Disclaimer:") and the sections: heading,
+  an optional shorter name for the "On this page" box, and the text (bold, lists, links,
+  sub-headings, "Highlighted" lines like "Important:"). Sections can be added, removed and
+  reordered; the "On this page" box and its numbers follow automatically. "Restore original
+  wording" refills the editor with the launch wording (nothing changes on the site until Save).
+  - **Layout unchanged**: same web addresses, same header, same sticky "On this page" box with the
+    current section highlighted, same styles; both existing looks kept (Terms / Returns and
+    Shipping / Privacy). Until a page is saved in the Hub, the site shows exactly the current
+    wording (built into the storefront, `Client/src/data/policyPages.js`).
+  - Saving rebuilds the storefront, so the change is in the prerendered page within a few minutes;
+    saving with no changes does nothing. Text is cleaned on save, stricter than CMS pages: only
+    simple formatting is kept (no scripts, unsafe links, images, tables, classes or inline styles,
+    so saved text cannot overlay or restyle the storefront).
+    Existing section links (`/pages/terms-of-services#customs` etc.) keep working.
+  - New endpoints: public `GET /api/v1/content/policies/:key` (content `null` = built-in wording);
+    staff `GET /api/admin/content/policies`, `GET|PUT /api/admin/content/policies/:key`
+    (content roles). New collection `policypages` (one document per page, created on first save).
+
 ### Fixed
+- Server error log filled with a Mongoose warning ("the `new` option for `findOneAndUpdate()` is
+  deprecated") on every storefront tracking batch under Mongoose 9. Visitor tracking now uses the
+  equivalent `returnDocument: 'before'` option. No change in behaviour.
 - Storefront cart showed **old prices** after a price was changed in the admin (the cart remembers
   prices in the browser), so the cart and checkout total could differ from what the order then
   charged. The order itself was always priced from the database, so no one was charged a wrong
@@ -89,6 +142,15 @@ Branch `feat/analytics-m6` (Analytics Milestone 6).
   (next to the dashboard's own). The hidden "Loading…" text read out by screen readers inside each
   grey placeholder was positioned against the whole page, so a placeholder low on the dashboard made
   the page taller than the window. It now stays inside its placeholder; one scrollbar only.
+
+### Removed
+- 7 unused staff analytics endpoints (nothing in the Hub or storefront called them any more):
+  `GET /api/admin/analytics/orders/summary`, `/orders/by-day`, `/orders/by-status`,
+  `/revenue/by-product`, `/customers/top` (the first Analytics page, replaced by `/reports`),
+  `/overview` (the removed "Live Store View") and `/live/visitors/:sessionId` (replaced by the
+  visitor panel's `/live/visitors/:sessionId/profile`), with their 7 helpers in the Client
+  `api.js`. Some of them counted revenue by order date, so they would not have matched the
+  dashboard. No change for users; less code to maintain and secure.
 
 ---
 

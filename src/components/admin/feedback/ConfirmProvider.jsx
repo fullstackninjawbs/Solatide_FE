@@ -15,18 +15,21 @@ export const useConfirm = () => {
 export const ConfirmProvider = ({ children }) => {
   const [confirmState, setConfirmState] = useState(null);
 
+  // Resolves true / false. With a `checkbox` option ({ label, hint, defaultChecked }) it resolves
+  // { confirmed, checked } instead, so existing callers are unchanged.
   const confirm = useCallback((options) => {
     return new Promise((resolve) => {
+      const withBox = Boolean(options?.checkbox);
       setConfirmState({
         ...options,
         isOpen: true,
-        onConfirm: () => {
+        onConfirm: (checked) => {
           setConfirmState(null);
-          resolve(true);
+          resolve(withBox ? { confirmed: true, checked: Boolean(checked) } : true);
         },
         onCancel: () => {
           setConfirmState(null);
-          resolve(false);
+          resolve(withBox ? { confirmed: false, checked: false } : false);
         }
       });
     });
@@ -50,9 +53,11 @@ const ConfirmDialog = ({
   icon, // custom icon component or mapped string
   onConfirm,
   onCancel,
-  warningText
+  warningText,
+  checkbox
 }) => {
-  
+  const [checked, setChecked] = useState(Boolean(checkbox?.defaultChecked));
+
   const getVariantStyles = () => {
     switch (variant) {
       case 'danger':
@@ -115,6 +120,21 @@ const ConfirmDialog = ({
               </p>
             </div>
           )}
+
+          {checkbox && (
+            <label className="mt-4 flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer text-left hover:bg-slate-100 transition-colors">
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={(e) => setChecked(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-blue focus:ring-brand-blue"
+              />
+              <span className="text-[13px] leading-snug">
+                <span className="block font-semibold text-slate-800">{checkbox.label}</span>
+                {checkbox.hint && <span className="block mt-0.5 text-slate-500">{checkbox.hint}</span>}
+              </span>
+            </label>
+          )}
         </div>
       </div>
 
@@ -128,7 +148,7 @@ const ConfirmDialog = ({
         </button>
         <button
           type="button"
-          onClick={onConfirm}
+          onClick={() => onConfirm(checked)}
           className={`w-full sm:w-auto inline-flex justify-center items-center px-4 py-2.5 border border-transparent rounded-xl shadow-sm text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors ${styles.button}`}
         >
           {confirmLabel}
